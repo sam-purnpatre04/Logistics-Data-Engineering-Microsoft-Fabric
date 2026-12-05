@@ -1,0 +1,132 @@
+{
+  "properties": {
+    "activities": [
+      {
+        "type": "SetVariable",
+        "typeProperties": {
+          "variableName": "V_Pipeline_Start_Time",
+          "value": {
+            "value": "@utcNow()",
+            "type": "Expression"
+          }
+        },
+        "policy": {
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Act-Set-Variable-Pipeline-Start-Time",
+        "dependsOn": []
+      },
+      {
+        "type": "Lookup",
+        "typeProperties": {
+          "source": {
+            "type": "DataWarehouseSource",
+            "sqlReaderQuery": {
+              "value": "select is_last_run_completed from CONFIGURATION.[pipeline_run_status] where pipeline_name = '@{pipeline().PipelineName}'",
+              "type": "Expression"
+            },
+            "partitionOption": "None",
+            "queryTimeout": "02:00:00"
+          },
+          "datasetSettings": {
+            "type": "DataWarehouseTable",
+            "schema": [],
+            "linkedService": {
+              "name": "DW",
+              "properties": {
+                "type": "DataWarehouse",
+                "typeProperties": {
+                  "artifactId": "493857a9-9264-a1f2-4030-26181568ca26",
+                  "endpoint": "cn7vstgx6kyelkmwo47zdgil6e-nbalkkzytgvejcycqcdkoiuthi.datawarehouse.fabric.microsoft.com",
+                  "workspaceId": "00000000-0000-0000-0000-000000000000"
+                },
+                "annotations": []
+              }
+            },
+            "annotations": []
+          },
+          "firstRowOnly": false
+        },
+        "policy": {
+          "timeout": "0.12:00:00",
+          "retry": 0,
+          "retryIntervalInSeconds": 30,
+          "secureInput": false,
+          "secureOutput": false
+        },
+        "name": "Act-Lookup-To-Get-Last-Run-Completed-Status",
+        "dependsOn": [
+          {
+            "activity": "Act-Set-Variable-Pipeline-Start-Time",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      },
+      {
+        "type": "IfCondition",
+        "typeProperties": {
+          "expression": {
+            "value": "@equals(activity('Act-Lookup-To-Get-Last-Run-Completed-Status').output.value[0].is_last_run_completed,1)",
+            "type": "Expression"
+          },
+          "ifTrueActivities": [
+            {
+              "type": "Script",
+              "typeProperties": {
+                "scripts": [
+                  {
+                    "text": {
+                      "value": "UPDATE CONFIGURATION.[pipeline_run_status] SET is_last_run_completed = 0 WHERE pipeline_name = '@{pipeline().PipelineName}'",
+                      "type": "Expression"
+                    },
+                    "type": "Query"
+                  }
+                ],
+                "scriptBlockExecutionTimeout": "02:00:00"
+              },
+              "linkedService": {
+                "name": "DW",
+                "properties": {
+                  "type": "DataWarehouse",
+                  "typeProperties": {
+                    "artifactId": "493857a9-9264-a1f2-4030-26181568ca26",
+                    "endpoint": "cn7vstgx6kyelkmwo47zdgil6e-nbalkkzytgvejcycqcdkoiuthi.datawarehouse.fabric.microsoft.com",
+                    "workspaceId": "00000000-0000-0000-0000-000000000000"
+                  },
+                  "annotations": []
+                }
+              },
+              "policy": {
+                "timeout": "0.12:00:00",
+                "retry": 0,
+                "retryIntervalInSeconds": 30,
+                "secureInput": false,
+                "secureOutput": false
+              },
+              "name": "Act-Script-Update-Last-Pipeline-Run-Status-Flag",
+              "dependsOn": []
+            }
+          ],
+          "ifFalseActivities": []
+        },
+        "name": "Act-If-Check-Last-Pipeline-Run-Status",
+        "dependsOn": [
+          {
+            "activity": "Act-Lookup-To-Get-Last-Run-Completed-Status",
+            "dependencyConditions": [
+              "Succeeded"
+            ]
+          }
+        ]
+      }
+    ],
+    "variables": {
+      "V_Pipeline_Start_Time": {
+        "type": "String"
+      }
+    }
+  }
+}
